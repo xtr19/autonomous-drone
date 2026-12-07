@@ -1,0 +1,457 @@
+<?xml version="1.0"?>
+
+<robot xmlns:xacro="http://www.ros.org/wiki/xacro"
+       name="autonomous_drone">
+
+  <!-- ===================================================== -->
+  <!-- PARAMETERS                                            -->
+  <!-- ===================================================== -->
+
+  <xacro:property name="body_length" value="0.55"/>
+  <xacro:property name="body_width"  value="0.45"/>
+  <xacro:property name="body_height" value="0.16"/>
+
+  <xacro:property name="arm_length" value="0.42"/>
+  <xacro:property name="arm_radius" value="0.025"/>
+
+  <xacro:property name="motor_radius" value="0.055"/>
+  <xacro:property name="motor_height" value="0.035"/>
+
+  <xacro:property name="servo_sweep_deg" value="130"/>
+
+  <!-- ===================================================== -->
+  <!-- MATERIALS                                             -->
+  <!-- ===================================================== -->
+
+  <material name="drone_body_material">
+    <color rgba="0.10 0.14 0.18 1.0"/>
+  </material>
+
+  <material name="drone_deck_material">
+    <color rgba="0.17 0.25 0.30 1.0"/>
+  </material>
+
+  <material name="drone_arm_material">
+    <color rgba="0.20 0.20 0.22 1.0"/>
+  </material>
+
+  <material name="motor_material">
+    <color rgba="0.05 0.05 0.05 1.0"/>
+  </material>
+
+  <material name="propeller_material">
+    <color rgba="0.04 0.05 0.06 1.0"/>
+  </material>
+
+  <material name="sensor_material">
+    <color rgba="0.15 0.35 0.65 1.0"/>
+  </material>
+
+  <material name="servo_material">
+    <color rgba="0.65 0.65 0.68 1.0"/>
+  </material>
+
+  <!-- ===================================================== -->
+  <!-- ROOT                                                   -->
+  <!-- ===================================================== -->
+
+  <link name="base_link">
+
+    <inertial>
+      <origin xyz="0 0 0" rpy="0 0 0"/>
+      <mass value="1.8"/>
+      <inertia
+        ixx="0.025"
+        ixy="0.0"
+        ixz="0.0"
+        iyy="0.025"
+        iyz="0.0"
+        izz="0.045"/>
+    </inertial>
+
+    <visual>
+      <origin xyz="0 0 0" rpy="0 0 0"/>
+      <geometry>
+        <box size="${body_length} ${body_width} ${body_height}"/>
+      </geometry>
+      <material name="drone_body_material"/>
+    </visual>
+
+    <visual name="upper_deck">
+      <origin xyz="0 0 ${body_height/2 + 0.018}" rpy="0 0 0"/>
+      <geometry>
+        <box size="0.40 0.34 0.036"/>
+      </geometry>
+      <material name="drone_deck_material"/>
+    </visual>
+
+    <visual name="front_indicator">
+      <origin xyz="0.205 0 0.101" rpy="0 0 0"/>
+      <geometry>
+        <box size="0.035 0.12 0.012"/>
+      </geometry>
+      <material name="sensor_material"/>
+    </visual>
+
+    <collision>
+      <origin xyz="0 0 0" rpy="0 0 0"/>
+      <geometry>
+        <box size="${body_length} ${body_width} ${body_height}"/>
+      </geometry>
+    </collision>
+
+  </link>
+
+  <!-- ===================================================== -->
+  <!-- ARM MACRO                                             -->
+  <!-- ===================================================== -->
+
+  <xacro:macro name="arm" params="name x y">
+
+    <link name="${name}_arm">
+
+      <inertial>
+        <origin xyz="${x/2} ${y/2} ${body_height/2}" rpy="0 0 0"/>
+        <mass value="0.08"/>
+        <inertia
+          ixx="0.001"
+          ixy="0"
+          ixz="0"
+          iyy="0.001"
+          iyz="0"
+          izz="0.001"/>
+      </inertial>
+
+      <visual>
+        <origin
+          xyz="${x/2} ${y/2} ${body_height/2}"
+          rpy="0 ${pi/2} ${atan2(y,x)}"/>
+
+        <geometry>
+          <cylinder
+            radius="${arm_radius}"
+            length="${sqrt(x*x+y*y)}"/>
+        </geometry>
+
+        <material name="drone_arm_material"/>
+      </visual>
+
+      <collision>
+        <origin
+          xyz="${x/2} ${y/2} ${body_height/2}"
+          rpy="0 ${pi/2} ${atan2(y,x)}"/>
+
+        <geometry>
+          <cylinder
+            radius="${arm_radius}"
+            length="${sqrt(x*x+y*y)}"/>
+        </geometry>
+      </collision>
+
+    </link>
+
+    <joint name="${name}_arm_joint" type="fixed">
+      <parent link="base_link"/>
+      <child link="${name}_arm"/>
+      <origin xyz="0 0 0" rpy="0 0 0"/>
+    </joint>
+
+  </xacro:macro>
+
+  <!-- ===================================================== -->
+  <!-- FOUR ARMS                                             -->
+  <!-- ===================================================== -->
+
+  <xacro:arm name="front_left"  x="0.42"  y="0.42"/>
+  <xacro:arm name="front_right" x="0.42"  y="-0.42"/>
+  <xacro:arm name="rear_left"   x="-0.42" y="0.42"/>
+  <xacro:arm name="rear_right"  x="-0.42" y="-0.42"/>
+
+  <!-- ===================================================== -->
+  <!-- MOTOR MACRO                                           -->
+  <!-- ===================================================== -->
+
+  <xacro:macro name="motor" params="name x y phase">
+
+    <link name="${name}_motor">
+
+      <visual>
+        <geometry>
+          <cylinder
+            radius="${motor_radius}"
+            length="${motor_height}"/>
+        </geometry>
+        <material name="motor_material"/>
+      </visual>
+
+      <visual name="${name}_propeller_blade_a">
+        <origin xyz="0.085 0 ${motor_height/2 + 0.004}" rpy="0 0 ${phase}"/>
+        <geometry><box size="0.17 0.022 0.006"/></geometry>
+        <material name="propeller_material"/>
+      </visual>
+
+      <visual name="${name}_propeller_blade_b">
+        <origin xyz="-0.085 0 ${motor_height/2 + 0.004}" rpy="0 0 ${phase}"/>
+        <geometry><box size="0.17 0.022 0.006"/></geometry>
+        <material name="propeller_material"/>
+      </visual>
+
+      <collision>
+        <geometry>
+          <cylinder
+            radius="${motor_radius}"
+            length="${motor_height}"/>
+        </geometry>
+      </collision>
+
+    </link>
+
+    <joint name="${name}_motor_joint" type="fixed">
+      <parent link="base_link"/>
+      <child link="${name}_motor"/>
+      <origin xyz="${x} ${y} ${body_height/2 + motor_height/2}" rpy="0 0 0"/>
+    </joint>
+
+  </xacro:macro>
+
+  <xacro:motor name="front_left"  x="0.42"  y="0.42"  phase="0"/>
+  <xacro:motor name="front_right" x="0.42"  y="-0.42" phase="${pi/2}"/>
+  <xacro:motor name="rear_left"   x="-0.42" y="0.42"  phase="${pi/2}"/>
+  <xacro:motor name="rear_right"  x="-0.42" y="-0.42" phase="0"/>
+
+  <!-- ===================================================== -->
+  <!-- IMU                                                    -->
+  <!-- ===================================================== -->
+
+  <link name="imu_link">
+
+    <visual>
+      <geometry>
+        <box size="0.05 0.04 0.02"/>
+      </geometry>
+      <material name="sensor_material"/>
+    </visual>
+
+  </link>
+
+  <joint name="imu_joint" type="fixed">
+    <parent link="base_link"/>
+    <child link="imu_link"/>
+    <origin xyz="0 0 0.10" rpy="0 0 0"/>
+  </joint>
+
+  <!-- ===================================================== -->
+  <!-- CAMERA                                                 -->
+  <!-- ===================================================== -->
+
+  <link name="camera_link">
+
+    <visual>
+      <geometry>
+        <box size="0.08 0.05 0.04"/>
+      </geometry>
+      <material name="sensor_material"/>
+    </visual>
+
+  </link>
+
+  <joint name="camera_joint" type="fixed">
+    <parent link="base_link"/>
+    <child link="camera_link"/>
+    <origin xyz="0.22 0 -0.02" rpy="0 0 0"/>
+  </joint>
+
+  <!-- ===================================================== -->
+  <!-- SERVO MOUNT                                            -->
+  <!-- ===================================================== -->
+
+  <link name="servo_mount">
+
+    <visual>
+      <geometry>
+        <box size="0.12 0.08 0.05"/>
+      </geometry>
+      <material name="servo_material"/>
+    </visual>
+
+    <collision>
+      <geometry>
+        <box size="0.12 0.08 0.05"/>
+      </geometry>
+    </collision>
+
+  </link>
+
+  <joint name="servo_mount_joint" type="fixed">
+    <parent link="base_link"/>
+    <child link="servo_mount"/>
+    <origin xyz="0 0 -0.12" rpy="0 0 0"/>
+  </joint>
+
+  <!-- ===================================================== -->
+  <!-- SERVO ROTATING LINK                                    -->
+  <!--                                                      -->
+  <!-- This is the important joint.                         -->
+  <!-- The LiDAR moves together with this link.             -->
+  <!-- ===================================================== -->
+
+  <link name="servo_link">
+
+    <inertial>
+      <origin xyz="0 0 -0.08" rpy="0 0 0"/>
+      <mass value="0.12"/>
+      <inertia
+        ixx="0.001"
+        ixy="0"
+        ixz="0"
+        iyy="0.001"
+        iyz="0"
+        izz="0.001"/>
+    </inertial>
+
+    <visual>
+      <origin xyz="0 0 -0.08" rpy="0 0 0"/>
+      <geometry>
+        <box size="0.04 0.04 0.16"/>
+      </geometry>
+      <material name="servo_material"/>
+    </visual>
+
+    <collision>
+      <origin xyz="0 0 -0.08" rpy="0 0 0"/>
+      <geometry>
+        <box size="0.04 0.04 0.16"/>
+      </geometry>
+    </collision>
+
+  </link>
+
+  <!-- ===================================================== -->
+  <!-- 130 DEGREE SERVO SWEEP                                -->
+  <!-- ===================================================== -->
+
+  <joint name="lidar_servo_joint" type="revolute">
+
+    <parent link="servo_mount"/>
+    <child link="servo_link"/>
+
+    <origin xyz="0 0 -0.025" rpy="0 0 0"/>
+
+    <!-- Pitch axis: LiDAR swings left/right through space -->
+    <axis xyz="0 1 0"/>
+
+    <limit
+      lower="${-0.5*servo_sweep_deg*pi/180.0}"
+      upper="${0.5*servo_sweep_deg*pi/180.0}"
+      effort="5.0"
+      velocity="1.5"/>
+
+    <dynamics
+      damping="0.15"
+      friction="0.05"/>
+
+  </joint>
+
+  <!-- ===================================================== -->
+  <!-- LIDAR MOUNT                                            -->
+  <!-- ===================================================== -->
+
+  <link name="lidar_mount">
+
+    <visual>
+      <geometry>
+        <cylinder radius="0.045" length="0.025"/>
+      </geometry>
+      <material name="sensor_material"/>
+    </visual>
+
+  </link>
+
+  <joint name="lidar_mount_joint" type="fixed">
+    <parent link="servo_link"/>
+    <child link="lidar_mount"/>
+    <origin xyz="0 0 -0.17" rpy="0 0 0"/>
+  </joint>
+
+  <!-- ===================================================== -->
+  <!-- RPLIDAR                                               -->
+  <!-- ===================================================== -->
+
+  <link name="rplidar_link">
+
+    <inertial>
+      <origin xyz="0 0 0" rpy="0 0 0"/>
+      <mass value="0.20"/>
+      <inertia
+        ixx="0.0002"
+        ixy="0"
+        ixz="0"
+        iyy="0.0002"
+        iyz="0"
+        izz="0.0003"/>
+    </inertial>
+
+    <visual>
+      <geometry>
+        <cylinder radius="0.045" length="0.05"/>
+      </geometry>
+      <material name="sensor_material"/>
+    </visual>
+
+    <collision>
+      <geometry>
+        <cylinder radius="0.045" length="0.05"/>
+      </geometry>
+    </collision>
+
+  </link>
+
+  <joint name="rplidar_joint" type="fixed">
+    <parent link="lidar_mount"/>
+    <child link="rplidar_link"/>
+    <origin xyz="0 0 -0.04" rpy="0 0 0"/>
+  </joint>
+
+  <!-- Publish actual Gazebo joint positions so ROS TF follows the physical servo. -->
+  <gazebo>
+    <plugin filename="gz-sim-joint-state-publisher-system"
+            name="gz::sim::systems::JointStatePublisher"/>
+    <plugin filename="gz-sim-joint-position-controller-system"
+            name="gz::sim::systems::JointPositionController">
+      <joint_name>lidar_servo_joint</joint_name>
+      <topic>/model/autonomous_drone/lidar_servo_joint/cmd_pos</topic>
+      <p_gain>20.0</p_gain>
+      <i_gain>0.0</i_gain>
+      <d_gain>1.0</d_gain>
+      <cmd_max>8.0</cmd_max>
+      <cmd_min>-8.0</cmd_min>
+    </plugin>
+  </gazebo>
+
+  <!-- A real 360-degree planar scan, mounted on the servo-moving assembly. -->
+  <gazebo reference="rplidar_link">
+    <sensor name="rplidar_a1" type="gpu_lidar">
+      <topic>/scan</topic>
+      <gz_frame_id>rplidar_link</gz_frame_id>
+      <update_rate>10</update_rate>
+      <lidar>
+        <scan>
+          <horizontal>
+            <samples>720</samples>
+            <resolution>1</resolution>
+            <min_angle>-3.141592653589793</min_angle>
+            <max_angle>3.141592653589793</max_angle>
+          </horizontal>
+        </scan>
+        <range>
+          <min>0.15</min>
+          <max>12.0</max>
+          <resolution>0.01</resolution>
+        </range>
+      </lidar>
+      <always_on>true</always_on>
+      <visualize>true</visualize>
+    </sensor>
+  </gazebo>
+
+</robot>
